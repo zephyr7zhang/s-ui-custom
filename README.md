@@ -1,17 +1,26 @@
-# S-UI 改装版
+# Zephyr 黑金面板
 
-基于 [S-UI v1.3.10](https://github.com/alireza0/s-ui/releases/tag/v1.3.10)，增加设备限制、设备记录和设备限制日志。
+基于 S-UI 1.3.10。前端源码在 `frontend/`，编译好的网页在 `web/html/`。本版包含金色 Zephyr 标志、黑金主题、侧栏、登录页以及已有的设备管理功能。
 
-[下载安装包、源码和 SHA-256 校验文件](https://github.com/zephyr7zhang/s-ui-custom/releases/tag/v1.3.10-custom.1)
+## 下载到电脑
+
+[完整源码及编译好的前端](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-source.zip) · [仅编译好的前端](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-frontend.zip) · [SHA-256](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/SHA256SUMS.txt)
+
+Windows PowerShell 在当前目录下载并解压完整项目：
+
+```powershell
+curl.exe -fL "https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-source.zip" -o s-ui-source.zip
+if ($LASTEXITCODE -eq 0) { Expand-Archive -LiteralPath s-ui-source.zip -DestinationPath . }
+```
 
 ## Linux 一键安装
 
-在使用 systemd 的 Linux 服务器上，以 root 运行下面的命令。支持 amd64 和 arm64，安装脚本会自动选择。
+在使用 systemd 的 Linux 服务器上以 root 执行，支持 amd64 和 arm64。
 
 ```bash
-installer=$(mktemp) && curl -fsSL "https://raw.githubusercontent.com/zephyr7zhang/s-ui-custom/v1.3.10-custom.1/s-ui-install.sh" -o "$installer" && bash "$installer" "v1.3.10-custom.1"
+installer=$(mktemp) && curl -fsSL "https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-install.sh" -o "$installer" && bash "$installer" "v1.3.10-custom.2"
 ```
 
-升级也使用对应版本的一键安装命令。当前安装包的管理菜单升级项仍指向上游 S-UI。
+后续升级改装版也使用相应版本的一键安装命令。包内管理菜单的升级项仍指向上游。
 
-许可证为 GPLv3。修改后的前后端源码随 Release 提供。
+[上游项目](https://github.com/alireza0/s-ui) · [许可证](LICENSE)
