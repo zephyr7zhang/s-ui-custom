@@ -44,10 +44,28 @@
                   <v-text-field v-model.number="Volume" type="number" min="0" :label="$t('stats.volume')" suffix="GiB" hide-details></v-text-field>
                 </v-col>
                 <v-col cols="12" sm="6" md="4">
+                  <v-text-field
+                    v-model.number="dailyLimitGiB"
+                    type="number"
+                    min="0"
+                    step="any"
+                    :label="$t('stats.dailyLimit')"
+                    :hint="$t('stats.dailyLimitHint')"
+                    :error-messages="dailyLimitInvalid ? [$t('stats.dailyLimitInvalid')] : []"
+                    suffix="GiB"
+                    persistent-hint
+                  />
+                </v-col>
+                <v-col cols="12" sm="6" md="4">
                   <DatePick :expiry="expDate" @submit="setDate" />
                 </v-col>
               </v-row>
               <v-row v-if="id > 0">
+                <v-col v-if="client.daily_limit > 0" cols="12" class="pb-0">
+                  <div :class="{ 'text-error': client.daily_used >= client.daily_limit }">
+                    {{ $t('stats.dailyUsage') }} {{ dailyUsage }} / {{ dailyLimit }}
+                  </div>
+                </v-col>
                 <v-col cols="12" sm="6" md="4" class="d-flex flex-column">
                   <div class="d-flex justify-space-between align-center">
                     <div>
@@ -205,6 +223,7 @@ export default {
   data() {
     return {
       client: createClient(),
+      dailyLimitInvalid: false,
       title: "add",
       loading: false,
       tab: "t1",
@@ -216,6 +235,7 @@ export default {
   },
   methods: {
     async updateData(id: number) {
+      this.dailyLimitInvalid = false
       if (id > 0) {
         this.loading = true
         const newData = await Data().loadClients(id)
@@ -240,7 +260,7 @@ export default {
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible) return
+      if (!this.$props.visible || this.dailyLimitInvalid) return
       // check duplicate name
       const isDuplicateName = Data().checkClientName(this.$props.id, this.client.name)
       if (isDuplicateName) return
@@ -278,6 +298,17 @@ export default {
       get() { return this.client.volume == 0 ? 0 : (this.client.volume / (1024 ** 3)) },
       set(v:number) { this.client.volume = v > 0 ? v*(1024 ** 3) : 0 }
     },
+    dailyLimitGiB: {
+      get() { return this.client.daily_limit / (1024 ** 3) },
+      set(value: number) {
+        const size = Number(value)
+        const bytes = Math.round(size * (1024 ** 3))
+        this.dailyLimitInvalid = size < 0 || !Number.isSafeInteger(bytes) || (size > 0 && bytes === 0)
+        if (!this.dailyLimitInvalid) this.client.daily_limit = bytes
+      },
+    },
+    dailyUsage(): string { return HumanReadable.sizeFormat(this.client.daily_used) },
+    dailyLimit(): string { return HumanReadable.sizeFormat(this.client.daily_limit) },
     up() :string { return HumanReadable.sizeFormat(this.client.up) },
     down() :string { return HumanReadable.sizeFormat(this.client.down) },
     total() :string { return HumanReadable.sizeFormat(this.client.down + this.client.up) },

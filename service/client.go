@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ func (s *ClientService) getById(id string) (*[]model.Client, error) {
 		return nil, err
 	}
 	s.fillDeviceCounts(db, client)
+	fillDailyUsage(client)
 
 	return &client, nil
 }
@@ -39,11 +41,12 @@ func (s *ClientService) getById(id string) (*[]model.Client, error) {
 func (s *ClientService) GetAll() (*[]model.Client, error) {
 	db := database.GetDB()
 	var clients []model.Client
-	err := db.Model(model.Client{}).Select("`id`, `enable`, `name`, `desc`, `group`, `inbounds`, `up`, `down`, `volume`, `expiry`").Scan(&clients).Error
+	err := db.Model(model.Client{}).Select("`id`, `enable`, `name`, `desc`, `group`, `inbounds`, `up`, `down`, `volume`, `expiry`, daily_limit, daily_used, daily_day").Scan(&clients).Error
 	if err != nil {
 		return nil, err
 	}
 	s.fillDeviceCounts(db, clients)
+	fillDailyUsage(clients)
 	return &clients, nil
 }
 
@@ -71,6 +74,10 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err != nil {
 			return nil, err
 		}
+		if client.DailyLimit < 0 {
+			return nil, common.NewError("daily_limit must be non-negative")
+		}
+		client.DailyUsed = 0
 		err = s.updateLinksWithFixedInbounds(tx, []*model.Client{&client}, hostname)
 		if err != nil {
 			return nil, err
@@ -89,7 +96,19 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, err
 			}
 		}
-		err = tx.Save(&client).Error
+		write := tx.Omit("DailyDay", "DailyUsed")
+		if act == "edit" {
+			var fields struct {
+				DailyLimit *int64 `json:"daily_limit"`
+			}
+			if err := json.Unmarshal(data, &fields); err != nil {
+				return nil, err
+			}
+			if fields.DailyLimit == nil {
+				write = write.Omit("DailyDay", "DailyUsed", "DailyLimit")
+			}
+		}
+		err = write.Save(&client).Error
 		if err != nil {
 			return nil, err
 		}
@@ -105,6 +124,14 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err != nil {
 			return nil, err
 		}
+		if len(clients) == 0 {
+			return nil, common.NewError("no clients supplied")
+		}
+		for _, client := range clients {
+			if client == nil || client.DailyLimit < 0 {
+				return nil, common.NewError("invalid client or daily_limit")
+			}
+		}
 		err = json.Unmarshal(clients[0].Inbounds, &inboundIds)
 		if err != nil {
 			return nil, err
@@ -113,7 +140,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err != nil {
 			return nil, err
 		}
-		err = tx.Save(clients).Error
+		err = tx.Omit("DailyDay", "DailyUsed").Save(clients).Error
 		if err != nil {
 			return nil, err
 		}
@@ -405,7 +432,7 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client model.Client) ([
 	}
 
 	// Check client.Config changes
-	if !bytes.Equal(oldClient.Config, client.Config) ||
+	if !equivalentClientConfig(oldClient.Config, client.Config) ||
 		oldClient.Name != client.Name ||
 		oldClient.Enable != client.Enable {
 		return common.UnionUintArray(oldInboundIds, newInboundIds), nil
@@ -415,4 +442,15 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client model.Client) ([
 	diffInbounds := common.DiffUintArray(oldInboundIds, newInboundIds)
 
 	return diffInbounds, nil
+}
+
+func equivalentClientConfig(oldConfig, newConfig json.RawMessage) bool {
+	if bytes.Equal(oldConfig, newConfig) {
+		return true
+	}
+	var oldProtocols, newProtocols any
+	if json.Unmarshal(oldConfig, &oldProtocols) != nil || json.Unmarshal(newConfig, &newProtocols) != nil {
+		return false
+	}
+	return reflect.DeepEqual(oldProtocols, newProtocols)
 }

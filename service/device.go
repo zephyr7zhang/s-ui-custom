@@ -317,8 +317,7 @@ var (
 	monitorStopCh chan struct{}
 	monitorCore   *core.Core
 
-	enforceMu     sync.Mutex
-	enforceActive = make(map[uint]bool)
+	deviceWriteMu sync.Mutex
 )
 
 func StartDeviceMonitor(c *core.Core) {
@@ -364,6 +363,9 @@ func runDeviceMonitor(c *core.Core, stopCh <-chan struct{}) {
 				notifyCh = c.ConnTracker().NotifyChan()
 			}
 			svc.SweepTracker(c)
+			if err := svc.EnforceKnownLimits(database.GetDB()); err != nil {
+				logger.Warning("recheck device limits:", err)
+			}
 		}
 	}
 }
@@ -508,6 +510,8 @@ func (s *DeviceService) RecordSubAccess(db *gorm.DB, in SubDeviceInput) ([]uint,
 	if db == nil || in.Client == nil || len(in.Inbounds) == 0 {
 		return nil, nil
 	}
+	deviceWriteMu.Lock()
+	defer deviceWriteMu.Unlock()
 	now := in.NowSec
 	if now <= 0 {
 		now = time.Now().Unix()
@@ -524,6 +528,13 @@ func (s *DeviceService) RecordSubAccess(db *gorm.DB, in SubDeviceInput) ([]uint,
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		for _, inb := range in.Inbounds {
+			err := tx.Select("id", "tag", "invalidated", "max_devices").Where("id = ?", inb.Id).First(&inb).Error
+			if err == gorm.ErrRecordNotFound {
+				continue
+			}
+			if err != nil {
+				return err
+			}
 			if inb.Invalidated {
 				continue
 			}
@@ -615,6 +626,8 @@ func (s *DeviceService) RecordConcurrentObservation(db *gorm.DB, inboundTag stri
 	if db == nil || inboundTag == "" || len(activeIPs) == 0 {
 		return 0, false, nil
 	}
+	deviceWriteMu.Lock()
+	defer deviceWriteMu.Unlock()
 	if nowSec <= 0 {
 		nowSec = time.Now().Unix()
 	}
@@ -847,18 +860,8 @@ func (s *DeviceService) EnforceInboundOverLimit(db *gorm.DB, inboundId uint) err
 		return nil
 	}
 
-	enforceMu.Lock()
-	if enforceActive[inboundId] {
-		enforceMu.Unlock()
-		return nil
-	}
-	enforceActive[inboundId] = true
-	enforceMu.Unlock()
-	defer func() {
-		enforceMu.Lock()
-		delete(enforceActive, inboundId)
-		enforceMu.Unlock()
-	}()
+	deviceWriteMu.Lock()
+	defer deviceWriteMu.Unlock()
 
 	var targetTag string
 	var actionTaken string
@@ -967,13 +970,33 @@ func (s *DeviceService) EnforceInboundOverLimit(db *gorm.DB, inboundId uint) err
 	defaultDetector.ClearInbound(targetTag)
 	if corePtr != nil {
 		if tracker := corePtr.ConnTracker(); tracker != nil {
-			tracker.CloseConnByInbound(targetTag)
+			tracker.BlockInbound(targetTag)
 		}
 		if corePtr.IsRunning() {
-			_ = corePtr.RemoveInbound(targetTag)
+			if err := corePtr.RemoveInbound(targetTag); err != nil {
+				logger.Warning("remove invalidated inbound:", err)
+			}
 		}
 	}
 	bumpLastUpdate(now)
+	return nil
+}
+
+func (s *DeviceService) EnforceKnownLimits(db *gorm.DB) error {
+	if db == nil {
+		return nil
+	}
+	var inboundIDs []uint
+	if err := db.Table("inbounds").Joins("JOIN device_records ON device_records.inbound_id = inbounds.id").
+		Where("inbounds.max_devices > 0 AND inbounds.invalidated = false").
+		Group("inbounds.id").Having("count(*) > inbounds.max_devices").Pluck("inbounds.id", &inboundIDs).Error; err != nil {
+		return err
+	}
+	for _, id := range inboundIDs {
+		if err := s.EnforceInboundOverLimit(db, id); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1107,6 +1130,8 @@ func (s *DeviceService) RestoreInbound(db *gorm.DB, inboundId uint, actor string
 	if actor == "" {
 		actor = "admin"
 	}
+	deviceWriteMu.Lock()
+	defer deviceWriteMu.Unlock()
 	now := time.Now().Unix()
 	var inb model.Inbound
 
@@ -1155,6 +1180,9 @@ func (s *DeviceService) RestoreInbound(db *gorm.DB, inboundId uint, actor string
 	defaultDetector.ClearInbound(inb.Tag)
 	if corePtr != nil && corePtr.ConnTracker() != nil {
 		corePtr.ConnTracker().ClearPeerHistory(inb.Tag, "")
+		if !corePtr.IsRunning() {
+			corePtr.ConnTracker().AllowInbound(inb.Tag)
+		}
 	}
 	if corePtr != nil && corePtr.IsRunning() {
 		is := &InboundService{}

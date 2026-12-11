@@ -14,6 +14,8 @@ export interface Client {
 	inbounds: number[]
   links?: Link[]
 	volume: number
+  daily_limit: number
+  daily_used: number
 	expiry: number
   up: number
   down: number
@@ -30,6 +32,8 @@ const defaultClient: Client = {
   inbounds: [],
   links: [],
   volume: 0,
+  daily_limit: 0,
+  daily_used: 0,
   expiry: 0,
   up: 0,
   down: 0,

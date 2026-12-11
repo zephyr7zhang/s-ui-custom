@@ -11,7 +11,9 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
+	M "github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/common/network"
 )
 
@@ -48,21 +50,25 @@ type PeerActivity struct {
 }
 
 type ConnTracker struct {
-	access       sync.Mutex
-	connections  map[string]*ConnectionInfo
-	recentPeers  map[peerKey]*peerActivity
-	coarseNowSec atomic.Int64
-	notifyCh     chan struct{}
-	done         chan struct{}
-	closeOnce    sync.Once
+	access          sync.Mutex
+	connections     map[string]*ConnectionInfo
+	recentPeers     map[peerKey]*peerActivity
+	blockedInbounds map[string]bool
+	daily           dailyQuotas
+	coarseNowSec    atomic.Int64
+	notifyCh        chan struct{}
+	done            chan struct{}
+	closeOnce       sync.Once
 }
 
 func NewConnTracker() *ConnTracker {
 	ct := &ConnTracker{
-		connections: make(map[string]*ConnectionInfo),
-		recentPeers: make(map[peerKey]*peerActivity),
-		notifyCh:    make(chan struct{}, 1),
-		done:        make(chan struct{}),
+		connections:     make(map[string]*ConnectionInfo),
+		recentPeers:     make(map[peerKey]*peerActivity),
+		blockedInbounds: make(map[string]bool),
+		daily:           dailyQuotas{now: time.Now, location: time.Local},
+		notifyCh:        make(chan struct{}, 1),
+		done:            make(chan struct{}),
 	}
 	ct.coarseNowSec.Store(time.Now().Unix())
 	go ct.clockLoop()
@@ -166,9 +172,16 @@ func (c *ConnTracker) RoutedConnection(ctx context.Context, conn net.Conn, metad
 		LastActive: lastActive,
 	}
 
-	c.trackConnection(connID, connInfo, now)
-
-	return c.createWrappedConn(conn, connID, lastActive)
+	if !c.trackConnection(connID, connInfo, now) {
+		_ = conn.Close()
+		return rejectedConn{conn}
+	}
+	counters := c.connectionCounters(connInfo)
+	return &wrappedConn{
+		CounterConn: bufio.NewCounterConn(conn, counters, counters),
+		tracker:     c,
+		connID:      connID,
+	}
 }
 
 func (c *ConnTracker) RoutedPacketConnection(ctx context.Context, conn network.PacketConn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) network.PacketConn {
@@ -189,34 +202,77 @@ func (c *ConnTracker) RoutedPacketConnection(ctx context.Context, conn network.P
 		LastActive: lastActive,
 	}
 
-	c.trackConnection(connID, connInfo, now)
-
-	return c.createWrappedPacketConn(conn, connID, lastActive)
+	if !c.trackConnection(connID, connInfo, now) {
+		_ = conn.Close()
+		return rejectedPacketConn{conn}
+	}
+	counters := c.connectionCounters(connInfo)
+	return &wrappedPacketConn{
+		CounterPacketConn: bufio.NewCounterPacketConn(conn, counters, counters),
+		tracker:           c,
+		connID:            connID,
+	}
 }
 
 func (c *ConnTracker) CloseConnByInbound(inbound string) int {
-	c.access.Lock()
-	defer c.access.Unlock()
+	if inbound == "" {
+		return 0
+	}
+	return c.closeConnections(inbound, "", false)
+}
 
-	closedCount := 0
+func (c *ConnTracker) BlockInbound(inbound string) {
+	if inbound != "" {
+		c.closeConnections(inbound, "", true)
+	}
+}
+
+func (c *ConnTracker) AllowInbound(inbound string) {
+	c.access.Lock()
+	delete(c.blockedInbounds, inbound)
+	c.access.Unlock()
+}
+
+func (c *ConnTracker) closeOverQuotaUser(user string) {
+	if user != "" {
+		c.closeConnections("", user, false)
+	}
+}
+
+func (c *ConnTracker) closeConnections(inbound, user string, blockInbound bool) int {
+	c.access.Lock()
+	if user != "" && !c.daily.blocked(user) {
+		c.access.Unlock()
+		return 0
+	}
+	if blockInbound {
+		c.blockedInbounds[inbound] = true
+	}
+	matches := func(tag, name string) bool {
+		return (inbound == "" || tag == inbound) && (user == "" || name == user)
+	}
+	var connections []*ConnectionInfo
 	for connID, connInfo := range c.connections {
-		if connInfo.Inbound == inbound {
-			if connInfo.Conn != nil {
-				connInfo.Conn.Close()
-			}
-			if connInfo.PacketConn != nil {
-				connInfo.PacketConn.Close()
-			}
+		if matches(connInfo.Inbound, connInfo.User) {
+			connections = append(connections, connInfo)
 			delete(c.connections, connID)
-			closedCount++
 		}
 	}
 	for k := range c.recentPeers {
-		if k.Inbound == inbound {
+		if matches(k.Inbound, k.User) {
 			delete(c.recentPeers, k)
 		}
 	}
-	return closedCount
+	c.access.Unlock()
+	for _, conn := range connections {
+		if conn.Conn != nil {
+			_ = conn.Conn.Close()
+		}
+		if conn.PacketConn != nil {
+			_ = conn.PacketConn.Close()
+		}
+	}
+	return len(connections)
 }
 
 func (c *ConnTracker) ClearPeerHistory(inbound string, user string) {
@@ -296,10 +352,14 @@ func (c *ConnTracker) SnapshotActivePeers(activeWindowSec int64, nowSec int64) [
 	return result
 }
 
-func (c *ConnTracker) trackConnection(connID string, connInfo *ConnectionInfo, now int64) {
+func (c *ConnTracker) trackConnection(connID string, connInfo *ConnectionInfo, now int64) bool {
 	shouldNotify := false
 
 	c.access.Lock()
+	if c.blockedInbounds[connInfo.Inbound] || (connInfo.User != "" && c.daily.blocked(connInfo.User)) {
+		c.access.Unlock()
+		return false
+	}
 	c.connections[connID] = connInfo
 	if connInfo.SourceIP != "" && connInfo.Inbound != "" {
 		k := peerKey{
@@ -331,6 +391,7 @@ func (c *ConnTracker) trackConnection(connID string, connInfo *ConnectionInfo, n
 		default:
 		}
 	}
+	return true
 }
 
 func (c *ConnTracker) untrackConnection(connID string) {
@@ -371,22 +432,28 @@ func (c *ConnTracker) touchFunc(lastActive *atomic.Int64) network.CountFunc {
 	}
 }
 
-func (c *ConnTracker) createWrappedConn(conn net.Conn, connID string, lastActive *atomic.Int64) *wrappedConn {
-	touch := []network.CountFunc{c.touchFunc(lastActive)}
-	return &wrappedConn{
-		CounterConn: bufio.NewCounterConn(conn, touch, touch),
-		tracker:     c,
-		connID:      connID,
+func (c *ConnTracker) connectionCounters(info *ConnectionInfo) []network.CountFunc {
+	counters := []network.CountFunc{c.touchFunc(info.LastActive)}
+	if info.User != "" {
+		counters = append(counters, func(n int64) { c.countDailyTraffic(info.User, n) })
 	}
+	return counters
 }
 
-func (c *ConnTracker) createWrappedPacketConn(conn network.PacketConn, connID string, lastActive *atomic.Int64) *wrappedPacketConn {
-	touch := []network.CountFunc{c.touchFunc(lastActive)}
-	return &wrappedPacketConn{
-		CounterPacketConn: bufio.NewCounterPacketConn(conn, touch, touch),
-		tracker:           c,
-		connID:            connID,
-	}
+type rejectedConn struct{ net.Conn }
+
+func (rejectedConn) Read([]byte) (int, error)  { return 0, net.ErrClosed }
+func (rejectedConn) Write([]byte) (int, error) { return 0, net.ErrClosed }
+
+type rejectedPacketConn struct{ network.PacketConn }
+
+func (rejectedPacketConn) ReadPacket(*buf.Buffer) (M.Socksaddr, error) {
+	return M.Socksaddr{}, net.ErrClosed
+}
+
+func (rejectedPacketConn) WritePacket(buffer *buf.Buffer, _ M.Socksaddr) error {
+	buffer.Release()
+	return net.ErrClosed
 }
 
 type wrappedConn struct {

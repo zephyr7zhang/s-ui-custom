@@ -81,6 +81,12 @@ func (s *ConfigService) StartCore(defaultConfig string) error {
 	if corePtr.IsRunning() {
 		return nil
 	}
+	if err := s.syncDailyQuotas(); err != nil {
+		return err
+	}
+	if err := (&DeviceService{}).EnforceKnownLimits(database.GetDB()); err != nil {
+		return err
+	}
 	singboxConfig, err := s.GetConfig(defaultConfig)
 	if err != nil {
 		return err
@@ -119,6 +125,11 @@ func (s *ConfigService) StopCore() error {
 	if err != nil {
 		return err
 	}
+	if tracker := corePtr.ConnTracker(); tracker != nil {
+		if err := tracker.SaveDailyUsage(); err != nil {
+			logger.Warning("save daily quota on shutdown:", err)
+		}
+	}
 	logger.Info("sing-box stopped")
 	return nil
 }
@@ -139,17 +150,10 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 
 	db := database.GetDB()
 	tx := db.Begin()
-	defer func() {
-		if err == nil {
-			tx.Commit()
-			// Try to start core if it is not running
-			if corePtr != nil && !corePtr.IsRunning() {
-				s.StartCore("")
-			}
-		} else {
-			tx.Rollback()
-		}
-	}()
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	defer tx.Rollback()
 
 	switch obj {
 	case "clients":
@@ -179,9 +183,6 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 		if err != nil {
 			return nil, err
 		}
-		configData := make(json.RawMessage, len(data))
-		copy(configData, data)
-		go func() { _ = s.restartCoreWithConfig(configData) }()
 	case "settings":
 		err = s.SettingService.Save(tx, data)
 	default:
@@ -202,8 +203,34 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	if err != nil {
 		return nil, err
 	}
+	if err := tx.Commit().Error; err != nil {
+		return nil, err
+	}
 
 	LastUpdate = time.Now().Unix()
+	switch obj {
+	case "clients", "settings":
+		if err := s.syncDailyQuotas(); err != nil {
+			return nil, err
+		}
+	case "inbounds":
+		if act == "edit" {
+			var inbound struct{ Id uint }
+			if err := json.Unmarshal(data, &inbound); err != nil {
+				return nil, err
+			}
+			if err := (&DeviceService{}).EnforceInboundOverLimit(db, inbound.Id); err != nil {
+				return nil, err
+			}
+		}
+	case "config":
+		configData := append(json.RawMessage(nil), data...)
+		go func() { _ = s.restartCoreWithConfig(configData) }()
+		return objs, nil
+	}
+	if corePtr != nil && !corePtr.IsRunning() {
+		_ = s.StartCore("")
+	}
 
 	return objs, nil
 }

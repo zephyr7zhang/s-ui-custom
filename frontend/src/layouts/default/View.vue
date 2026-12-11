@@ -1,6 +1,8 @@
 <template>
   <v-main>
-    <router-view />
+    <div class="zx-view-inner">
+      <router-view />
+    </div>
   </v-main>
 </template>
 
@@ -8,7 +10,14 @@
 </script>
 
 <style>
-.v-main {
-  margin: 10px;
+.zx-view-inner {
+  padding: 16px 18px 28px;
+  max-width: 1720px;
+  margin: 0 auto;
+}
+@media (max-width: 600px) {
+  .zx-view-inner {
+    padding: 12px 10px 24px;
+  }
 }
 </style>

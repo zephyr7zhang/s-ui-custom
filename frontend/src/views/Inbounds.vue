@@ -1,5 +1,5 @@
 <template>
-  <InboundVue 
+  <InboundVue
     v-model="modal.visible"
     :visible="modal.visible"
     :id="modal.id"
@@ -27,125 +27,218 @@
     :visible="logsModal"
     @close="logsModal = false"
   />
-  <v-row justify="center" align="center">
-    <v-col cols="auto">
-      <v-btn color="primary" @click="showModal(0)">{{ $t('actions.add') }}</v-btn>
-    </v-col>
-    <v-col cols="auto">
+
+  <!-- 顶部直达检索与操作工具栏 -->
+  <div class="zx-toolbar">
+    <div class="d-flex flex-wrap align-center ga-2 flex-grow-1">
+      <v-text-field
+        v-model="searchQuery"
+        density="compact"
+        hide-details
+        clearable
+        prepend-inner-icon="mdi-magnify"
+        :placeholder="`${$t('objects.tag')} / ${$t('protocol')} / ${$t('in.port')}`"
+        style="max-width: 280px; min-width: 200px;"
+      />
+      <div class="d-flex align-center ga-1">
+        <v-chip
+          size="small"
+          :color="statusFilter === 'all' ? 'primary' : undefined"
+          :variant="statusFilter === 'all' ? 'flat' : 'tonal'"
+          style="cursor: pointer;"
+          @click="statusFilter = 'all'"
+        >
+          {{ $t('all') }} ({{ inbounds.length }})
+        </v-chip>
+        <v-chip
+          size="small"
+          :color="statusFilter === 'online' ? 'success' : undefined"
+          :variant="statusFilter === 'online' ? 'flat' : 'tonal'"
+          style="cursor: pointer;"
+          @click="statusFilter = 'online'"
+        >
+          {{ $t('online') }} ({{ onlineCount }})
+        </v-chip>
+        <v-chip
+          v-if="invalidatedCount > 0 || statusFilter === 'invalidated'"
+          size="small"
+          :color="statusFilter === 'invalidated' ? 'error' : 'error'"
+          :variant="statusFilter === 'invalidated' ? 'flat' : 'tonal'"
+          style="cursor: pointer;"
+          @click="statusFilter = statusFilter === 'invalidated' ? 'all' : 'invalidated'"
+        >
+          {{ $t('device.invalidated') }} ({{ invalidatedCount }})
+        </v-chip>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-center ga-2">
       <v-btn color="secondary" variant="tonal" prepend-icon="mdi-shield-alert-outline" @click="logsModal = true">
         {{ $t('device.limitLogs') }}
       </v-btn>
-    </v-col>
-  </v-row>
+      <v-btn color="primary" prepend-icon="mdi-plus" @click="showModal(0)">
+        {{ $t('actions.add') }}
+      </v-btn>
+    </div>
+  </div>
+
+  <!-- 节点卡片网格 -->
   <v-row>
-    <v-col cols="12" sm="6" md="4" lg="3" v-for="(item, index) in <any[]>inbounds" :key="item.tag">
+    <v-col cols="12" sm="6" md="4" lg="3" v-for="item in filteredInbounds" :key="item.tag">
       <v-card
-        rounded="xl"
-        elevation="5"
-        min-width="220"
-        :title="item.tag"
-        :style="item.invalidated ? 'border: 1px solid rgb(var(--v-theme-error));' : ''"
+        variant="elevated"
+        class="zx-node-card"
+        :class="{ 'zx-node-card--invalid': item.invalidated }"
       >
-        <v-card-subtitle style="margin-top: -20px;">
-          <v-row align="center">
-            <v-col cols="auto">{{ item.type }}</v-col>
-            <v-spacer></v-spacer>
-            <v-col cols="auto" v-if="item.invalidated">
-              <v-chip size="x-small" color="error" variant="flat">
-                {{ $t('device.invalidated') }}
-              </v-chip>
-            </v-col>
-          </v-row>
-        </v-card-subtitle>
-        <v-card-text>
+        <!-- 卡片头部：状态灯 + 标签 + 协议胶囊 -->
+        <div class="zx-node-card__head">
+          <div class="d-flex align-center ga-2 min-w-0">
+            <span
+              class="zx-dot"
+              :class="item.invalidated ? 'zx-dot--error' : onlines.includes(item.tag) ? 'zx-dot--online' : 'zx-dot--idle'"
+            ></span>
+            <span class="zx-node-card__title text-truncate" :title="item.tag">{{ item.tag }}</span>
+          </div>
+          <div class="d-flex align-center ga-1 flex-shrink-0">
+            <v-chip v-if="item.invalidated" size="x-small" color="error" variant="flat">
+              {{ $t('device.invalidated') }}
+            </v-chip>
+            <v-chip size="x-small" color="primary" variant="tonal" class="text-uppercase font-weight-bold">
+              {{ item.type }}
+            </v-chip>
+          </div>
+        </div>
+
+        <v-card-text class="pt-2 pb-3">
           <v-alert
             v-if="item.invalidated"
             type="error"
             variant="tonal"
             density="compact"
-            class="mb-2 text-caption"
+            class="mb-3 text-caption"
           >
             {{ $t('device.invalidatedBadge', { count: item.device_count ?? 0, max: item.max_devices ?? 0 }) }}
           </v-alert>
-          <v-row>
-            <v-col>{{ $t('in.addr') }}</v-col>
-            <v-col>
-              {{ item.listen }}
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col>{{ $t('in.port') }}</v-col>
-            <v-col>
-              {{ item.listen_port }}
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col>{{ $t('objects.tls') }}</v-col>
-            <v-col>
-              {{ item.tls_id > 0 ? $t('enable') : $t('disable') }}
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col>{{ $t('pages.clients') }}</v-col>
-            <v-col>
-              <template v-if="item.users">
-                <v-tooltip activator="parent" dir="ltr" location="bottom" v-if="item.users.length > 0">
-                  <span v-for="u in item.users">{{ u }}<br /></span>
-                </v-tooltip>
-                {{ item.users.length }}
-              </template>
-              <template v-else>-</template>
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col>{{ $t('device.count') }}</v-col>
-            <v-col>
-              <v-chip
-                density="comfortable"
-                size="small"
-                :color="deviceChipColor(item)"
-                :variant="item.invalidated ? 'flat' : 'tonal'"
-                style="cursor: pointer;"
-                @click="showDevices(item)"
-              >
-                <template v-if="(item.max_devices ?? 0) > 0">
-                  {{ item.device_count ?? 0 }} / {{ item.max_devices }} {{ $t('device.unit') }}
+
+          <div class="zx-node-meta">
+            <div class="zx-node-row">
+              <span class="zx-node-key">{{ $t('objects.listen') }}</span>
+              <span class="zx-node-val zx-mono" dir="ltr">
+                {{ item.listen || '::' }}:<strong class="text-primary">{{ item.listen_port }}</strong>
+              </span>
+            </div>
+
+            <div class="zx-node-row">
+              <span class="zx-node-key">{{ $t('objects.tls') }}</span>
+              <span class="zx-node-val">
+                <v-chip
+                  size="x-small"
+                  :color="item.tls_id > 0 ? 'success' : 'default'"
+                  variant="tonal"
+                  :prepend-icon="item.tls_id > 0 ? 'mdi-lock-check-outline' : 'mdi-lock-open-variant-outline'"
+                >
+                  {{ item.tls_id > 0 ? $t('enable') : $t('disable') }}
+                </v-chip>
+              </span>
+            </div>
+
+            <div class="zx-node-row">
+              <span class="zx-node-key">{{ $t('pages.clients') }}</span>
+              <span class="zx-node-val zx-num">
+                <template v-if="item.users">
+                  <v-chip size="x-small" variant="tonal" class="zx-num">
+                    <v-tooltip activator="parent" dir="ltr" location="top" v-if="item.users.length > 0">
+                      <span v-for="u in item.users" :key="u">{{ u }}<br /></span>
+                    </v-tooltip>
+                    {{ item.users.length }}
+                  </v-chip>
                 </template>
-                <template v-else>
-                  {{ item.device_count ?? 0 }} {{ $t('device.unit') }}
-                </template>
-              </v-chip>
-            </v-col>
-          </v-row>
-          <v-row>
-            <v-col>{{ $t('online') }}</v-col>
-            <v-col>
-              <template v-if="item.invalidated">
-                <v-chip density="comfortable" size="small" color="error" variant="outlined">{{ $t('device.invalidated') }}</v-chip>
-              </template>
-              <template v-else-if="onlines.includes(item.tag)">
-                <v-chip density="comfortable" size="small" color="success" variant="flat">{{ $t('online') }}</v-chip>
-              </template>
-              <template v-else>-</template>
-            </v-col>
-          </v-row>
+                <template v-else>-</template>
+              </span>
+            </div>
+
+            <div class="zx-node-row">
+              <span class="zx-node-key">{{ $t('device.count') }}</span>
+              <span class="zx-node-val">
+                <v-chip
+                  density="comfortable"
+                  size="x-small"
+                  :color="deviceChipColor(item)"
+                  :variant="item.invalidated ? 'flat' : 'tonal'"
+                  prepend-icon="mdi-devices"
+                  class="zx-num"
+                  style="cursor: pointer;"
+                  @click="showDevices(item)"
+                >
+                  <template v-if="(item.max_devices ?? 0) > 0">
+                    {{ item.device_count ?? 0 }} / {{ item.max_devices }} {{ $t('device.unit') }}
+                  </template>
+                  <template v-else>
+                    {{ item.device_count ?? 0 }} {{ $t('device.unit') }}
+                  </template>
+                </v-chip>
+              </span>
+            </div>
+
+            <!-- 有限额时展示设备配额进度条 -->
+            <v-progress-linear
+              v-if="(item.max_devices ?? 0) > 0"
+              :model-value="Math.min(100, Math.round(((item.device_count ?? 0) * 100) / item.max_devices))"
+              :color="deviceChipColor(item)"
+              height="5"
+              rounded
+              class="mt-1"
+            />
+
+            <div class="zx-node-row">
+              <span class="zx-node-key">{{ $t('online') }}</span>
+              <span class="zx-node-val">
+                <v-chip v-if="item.invalidated" size="x-small" color="error" variant="outlined">
+                  {{ $t('device.invalidated') }}
+                </v-chip>
+                <v-chip v-else-if="onlines.includes(item.tag)" size="x-small" color="success" variant="flat">
+                  {{ $t('online') }}
+                </v-chip>
+                <span v-else class="opacity-50">-</span>
+              </span>
+            </div>
+          </div>
         </v-card-text>
+
         <v-divider></v-divider>
-        <v-card-actions style="padding: 0;">
-          <v-btn icon="mdi-file-edit" @click="showModal(item.id)">
-            <v-icon />
-            <v-tooltip activator="parent" location="top" :text="$t('actions.edit')"></v-tooltip>
-          </v-btn>
-          <v-btn icon="mdi-devices" color="primary" @click="showDevices(item)">
-            <v-icon />
-            <v-tooltip activator="parent" location="top" :text="$t('device.manage')"></v-tooltip>
-          </v-btn>
-          <v-btn v-if="item.invalidated" icon="mdi-restore" color="success" @click="restoreOverlay[index] = true">
-            <v-icon />
-            <v-tooltip activator="parent" location="top" :text="$t('device.restoreNode')"></v-tooltip>
-          </v-btn>
+
+        <v-card-actions class="px-2 py-1 d-flex align-center">
+          <v-btn icon="mdi-pencil-outline" size="small" variant="text" @click="showModal(item.id)" v-tooltip:top="$t('actions.edit')" />
+          <v-btn icon="mdi-devices" size="small" variant="text" color="primary" @click="showDevices(item)" v-tooltip:top="$t('device.manage')" />
+          <v-btn
+            v-if="item.invalidated"
+            icon="mdi-restore"
+            size="small"
+            variant="text"
+            color="success"
+            @click="restoreOverlay[item.id] = true"
+            v-tooltip:top="$t('device.restoreNode')"
+          />
+          <v-btn
+            v-if="Data().enableTraffic"
+            icon="mdi-chart-line"
+            size="small"
+            variant="text"
+            @click="showStats(item.tag)"
+            v-tooltip:top="$t('stats.graphTitle')"
+          />
+          <v-spacer />
+          <v-btn
+            icon="mdi-trash-can-outline"
+            size="small"
+            variant="text"
+            color="error"
+            @click="delOverlay[item.id] = true"
+            v-tooltip:top="$t('actions.del')"
+          />
+
           <v-overlay
-            v-model="restoreOverlay[index]"
+            v-model="restoreOverlay[item.id]"
             contained
             class="align-center justify-center"
           >
@@ -153,35 +246,30 @@
               <v-divider></v-divider>
               <v-card-text class="text-caption">{{ $t('device.confirmRestore') }}</v-card-text>
               <v-card-actions>
-                <v-btn color="success" variant="outlined" @click="restoreInbound(item.id, index)">{{ $t('yes') }}</v-btn>
-                <v-btn variant="outlined" @click="restoreOverlay[index] = false">{{ $t('no') }}</v-btn>
+                <v-spacer />
+                <v-btn size="small" variant="outlined" @click="restoreOverlay[item.id] = false">{{ $t('no') }}</v-btn>
+                <v-btn size="small" color="success" variant="flat" @click="restoreInbound(item.id)">{{ $t('yes') }}</v-btn>
               </v-card-actions>
             </v-card>
           </v-overlay>
-          <v-btn icon="mdi-file-remove" style="margin-inline-start:0;" color="warning" @click="delOverlay[index] = true">
-            <v-icon />
-            <v-tooltip activator="parent" location="top" :text="$t('actions.del')"></v-tooltip>
-          </v-btn>
+
           <v-overlay
-            v-model="delOverlay[index]"
+            v-model="delOverlay[item.id]"
             contained
             class="align-center justify-center"
           >
-            <v-card :title="$t('actions.del')" rounded="lg">
+            <v-card :title="$t('actions.del')" rounded="lg" min-width="220">
               <v-divider></v-divider>
               <v-card-text>{{ $t('confirm') }}</v-card-text>
               <v-card-actions>
-                <v-btn color="error" variant="outlined" @click="delInbound(item.id)">{{ $t('yes') }}</v-btn>
-                <v-btn color="success" variant="outlined" @click="delOverlay[index] = false">{{ $t('no') }}</v-btn>
+                <v-spacer />
+                <v-btn size="small" variant="outlined" @click="delOverlay[item.id] = false">{{ $t('no') }}</v-btn>
+                <v-btn size="small" color="error" variant="flat" @click="delInbound(item.id)">{{ $t('yes') }}</v-btn>
               </v-card-actions>
             </v-card>
           </v-overlay>
-          <v-btn icon="mdi-chart-line" @click="showStats(item.tag)" v-if="Data().enableTraffic">
-            <v-icon />
-            <v-tooltip activator="parent" location="top" :text="$t('stats.graphTitle')"></v-tooltip>
-          </v-btn>
         </v-card-actions>
-      </v-card>      
+      </v-card>
     </v-col>
   </v-row>
 </template>
@@ -198,20 +286,43 @@ import { push } from 'notivue'
 import { computed, ref } from 'vue'
 import { Inbound } from '@/types/inbounds'
 
-const inbounds = computed((): Inbound[] => {
-  return <Inbound[]> Data().inbounds
-})
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'online' | 'invalidated'>('all')
 
-const tlsConfigs = computed((): any[] => {
-  return <any[]> Data().tlsConfigs
-})
-
-const inTags = computed((): string[] => {
-  return [...inbounds.value?.map(i => i.tag), ...Data().endpoints?.filter((e:any) => e.listen_port > 0).map((e:any) => e.tag)]
+const inbounds = computed((): any[] => {
+  return <Inbound[]>Data().inbounds ?? []
 })
 
 const onlines = computed(() => {
-  return Data().onlines.inbound?? []
+  return Data().onlines.inbound ?? []
+})
+
+const onlineCount = computed(() => inbounds.value.filter((i: any) => !i.invalidated && onlines.value.includes(i.tag)).length)
+const invalidatedCount = computed(() => inbounds.value.filter((i: any) => i.invalidated).length)
+
+const filteredInbounds = computed(() => {
+  const q = (searchQuery.value || '').trim().toLowerCase()
+  return inbounds.value.filter((item: any) => {
+    if (statusFilter.value === 'online' && (item.invalidated || !onlines.value.includes(item.tag))) return false
+    if (statusFilter.value === 'invalidated' && !item.invalidated) return false
+    if (!q) return true
+    return (
+      String(item.tag || '').toLowerCase().includes(q) ||
+      String(item.type || '').toLowerCase().includes(q) ||
+      String(item.listen_port || '').includes(q)
+    )
+  })
+})
+
+const tlsConfigs = computed((): any[] => {
+  return <any[]>Data().tlsConfigs
+})
+
+const inTags = computed((): string[] => {
+  return [
+    ...(inbounds.value?.map((i: any) => i.tag) ?? []),
+    ...(Data().endpoints?.filter((e: any) => e.listen_port > 0).map((e: any) => e.tag) ?? []),
+  ]
 })
 
 const modal = ref({
@@ -219,8 +330,8 @@ const modal = ref({
   id: 0,
 })
 
-let delOverlay = ref(new Array<boolean>)
-let restoreOverlay = ref(new Array<boolean>)
+const delOverlay = ref<Record<number, boolean>>({})
+const restoreOverlay = ref<Record<number, boolean>>({})
 
 const showModal = (id: number) => {
   modal.value.id = id
@@ -231,18 +342,17 @@ const closeModal = () => {
 }
 
 const delInbound = async (id: number) => {
-  const index = inbounds.value.findIndex(i => i.id == id)
-  const tag = inbounds.value[index].tag
-
-  const success = await Data().save("inbounds", "del", tag)
-  if (success) delOverlay.value[index] = false
+  const target = inbounds.value.find((i: any) => i.id == id)
+  if (!target) return
+  const success = await Data().save('inbounds', 'del', target.tag)
+  if (success) delOverlay.value[id] = false
 }
 
-const restoreInbound = async (id: number, index: number) => {
+const restoreInbound = async (id: number) => {
   const msg = await HttpUtils.post('api/restoreInbound', { id })
   if (msg.success) {
     if (msg.obj) Data().setNewData(msg.obj)
-    restoreOverlay.value[index] = false
+    restoreOverlay.value[id] = false
     push.success({
       title: i18n.global.t('success'),
       message: i18n.global.t('actions.restoreInbound'),
@@ -277,8 +387,8 @@ const logsModal = ref(false)
 
 const stats = ref({
   visible: false,
-  resource: "inbound",
-  tag: "",
+  resource: 'inbound',
+  tag: '',
 })
 
 const showStats = (tag: string) => {
@@ -289,3 +399,51 @@ const closeStats = () => {
   stats.value.visible = false
 }
 </script>
+
+<style scoped>
+.zx-node-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.zx-node-card--invalid {
+  border-color: rgba(244, 63, 94, 0.55) !important;
+}
+.zx-node-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px dashed rgba(212, 165, 49, 0.16);
+}
+.zx-node-card__title {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.min-w-0 {
+  min-width: 0;
+}
+
+.zx-node-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.zx-node-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.zx-node-key {
+  opacity: 0.66;
+}
+.zx-node-val {
+  font-weight: 600;
+  text-align: right;
+}
+</style>

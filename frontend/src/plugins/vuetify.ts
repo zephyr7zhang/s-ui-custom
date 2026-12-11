@@ -1,7 +1,7 @@
 /**
  * plugins/vuetify.ts
  *
- * Framework documentation: https://vuetifyjs.com`
+ * Framework documentation: https://vuetifyjs.com
  */
 
 // Styles
@@ -14,67 +14,73 @@ import { fa, en, vi, zhHans, zhHant, ru } from 'vuetify/locale'
 // Composables
 import { createVuetify } from 'vuetify'
 
-// https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
   defaults: {
-    VRow: { dense: true }, // Apply dense to v-row as default
+    VRow: { dense: true },
     VTextField: {
       variant: 'solo-filled',
+      flat: true,
     },
     VSelect: {
       variant: 'solo-filled',
+      flat: true,
     },
     VCombobox: {
       variant: 'solo-filled',
+      flat: true,
     },
     VTextarea: {
       variant: 'solo-filled',
+      flat: true,
     },
   },
   theme: {
-    defaultTheme: localStorage.getItem('theme') ?? 'system',
+    defaultTheme: localStorage.getItem('theme') ?? 'dark',
     themes: {
-      // 香槟金 · 象牙白
+      // 暖白 · 香槟古铜金（高对比日光版）
       light: {
         dark: false,
         colors: {
-          background: '#F8F4EA',
-          surface: '#FFFDF8',
-          'surface-variant': '#3A3122',
-          'on-surface-variant': '#FFF6DC',
-          primary: '#A67C1B',
+          background: '#F6F3EB',
+          surface: '#FFFFFF',
+          'surface-bright': '#FFFDF9',
+          'surface-light': '#F1ECE0',
+          'surface-variant': '#EAE2D0',
+          'on-surface-variant': '#574B35',
+          primary: '#9A6E0F',
           'on-primary': '#FFFFFF',
-          secondary: '#0E7A5A',
-          accent: '#C9A23F',
-          success: '#1F9D6B',
-          info: '#2F7FA6',
-          warning: '#D98A0B',
-          error: '#D63A4A',
+          secondary: '#0D8A63',
+          accent: '#C49222',
+          success: '#168A4A',
+          info: '#0284C7',
+          warning: '#D97706',
+          error: '#DC2626',
         },
       },
-      // 黑金 · 午夜
+      // 黑曜 · 鎏金奢华版
       dark: {
         dark: true,
         colors: {
-          background: '#0B0A08',
-          surface: '#15130F',
-          'surface-bright': '#221E17',
-          'surface-variant': '#E8D9A8',
-          'on-surface-variant': '#1A1408',
-          primary: '#E2B84C',
-          'on-primary': '#1A1306',
-          secondary: '#3DDC97',
-          accent: '#F5D27A',
-          success: '#34C38F',
-          info: '#5BB8D4',
-          warning: '#F2A93B',
-          error: '#FF5C6C',
+          background: '#09090B',
+          surface: '#12110E',
+          'surface-bright': '#1E1B15',
+          'surface-light': '#181611',
+          'surface-variant': '#231F17',
+          'on-surface-variant': '#CFC4AE',
+          primary: '#E5B84B',
+          'on-primary': '#171104',
+          secondary: '#34D399',
+          accent: '#F5D47B',
+          success: '#22C55E',
+          info: '#38BDF8',
+          warning: '#F59E0B',
+          error: '#F43F5E',
         },
       },
     },
   },
   locale: {
-    locale: localStorage.getItem("locale") ?? 'en',
+    locale: localStorage.getItem('locale') ?? 'zhHans',
     fallback: 'en',
     messages: { en, fa, vi, zhHans, zhHant, ru },
   },

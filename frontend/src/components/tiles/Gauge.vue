@@ -4,116 +4,136 @@ import { computed } from 'vue'
 
 const props = defineProps({
   tilesData: <any>{},
-  type: String
+  type: String,
 })
 
 const data = computed(() => {
   const d = props.tilesData
-  if (!d.mem && !d.cpu) return { percent: 0, text: '-' }
+  if (!d?.mem && d?.cpu === undefined) return { percent: 0, main: '0%', sub: '-' }
   switch (props.type) {
-    case 'g-cpu':
-      return { percent: d.cpu, text: Math.ceil(d.cpu) + "%" }
+    case 'g-cpu': {
+      const p = Math.min(100, Math.max(0, Math.ceil(d.cpu || 0)))
+      return { percent: p, main: `${p}%`, sub: 'CPU Load' }
+    }
     case 'g-mem':
-      return gaugeData(d.mem)
+      return formatStorageGauge(d.mem)
     case 'g-dsk':
-      return gaugeData(d.dsk)
+      return formatStorageGauge(d.dsk)
     case 'g-swp':
-      return gaugeData(d.swp)
+      return formatStorageGauge(d.swp)
   }
-  return { percent: 0, text: '-'}
+  return { percent: 0, main: '0%', sub: '-' }
 })
 
-const gaugeData = (d:any) :any => {
-  if (!d) return { percent: 0, text: '-' }
-  const curr = HumanReadable.sizeFormat(d.current,0).split(' ')
-  const total = HumanReadable.sizeFormat(d.total,0).split(' ')
-  if (curr[1] == total[1]) curr[1] = ''
+const formatStorageGauge = (d: any) => {
+  if (!d || !d.total) return { percent: 0, main: '0%', sub: '0 B / 0 B' }
+  const p = Math.min(100, Math.max(0, Math.ceil((d.current * 100) / d.total)))
   return {
-    percent: Math.ceil(d.current*100/d.total),
-    text: curr[0] + "<sup>" + (curr[1]?? ' ') + "</sup>/" +  total[0] + "<sup>" + (total[1]?? '') + "</sup>"
+    percent: p,
+    main: `${p}%`,
+    sub: `${HumanReadable.sizeFormat(d.current, 1)} / ${HumanReadable.sizeFormat(d.total, 1)}`,
   }
 }
 
-const cssTransformRotateValue = computed(() => {
-  const percentageAsFraction = data.value.percent / 100
-  const halfPercentage = percentageAsFraction / 2
-
-  return `${halfPercentage}turn`
+// 半圆弧长：半径 76，圆心 (100, 98)，从 (24,98) 到 (176,98)，弧长 = π * 76 ≈ 238.76
+const ARC_LEN = Math.PI * 76
+const dashOffset = computed(() => {
+  const ratio = Math.min(100, Math.max(0, data.value.percent)) / 100
+  return ARC_LEN * (1 - ratio)
 })
 
-const gaugeColor = computed(() => {
-  if (data.value.percent > 90) return 'error'
-  if (data.value.percent > 70) return 'warning'
-  return 'info'
+const gradId = computed(() => `zx-gauge-grad-${props.type || 'def'}`)
+
+const stops = computed(() => {
+  if (data.value.percent > 90) {
+    return { start: '#F59E0B', end: '#F43F5E' }
+  }
+  if (data.value.percent > 70) {
+    return { start: '#F0C451', end: '#F59E0B' }
+  }
+  return { start: '#F5D47B', end: '#34D399' }
 })
 </script>
 
 <template>
-  <div class="gauge__outer">
-    <div class="gauge__inner">
-      <div
-        class="gauge__fill" 
-        :style="{ 
-          transform: `rotate(${cssTransformRotateValue})`,
-          background: `rgb(var(--v-theme-${gaugeColor}))`
-          }">
-      </div>
-      <div class="gauge__cover"><span dir="ltr" v-html="data.text"></span></div>
+  <div class="zx-gauge">
+    <svg viewBox="0 0 200 120" class="zx-gauge__svg" aria-hidden="true">
+      <defs>
+        <linearGradient :id="gradId" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" :stop-color="stops.start" />
+          <stop offset="100%" :stop-color="stops.end" />
+        </linearGradient>
+      </defs>
+
+      <!-- 背景轨道圆弧 -->
+      <path
+        d="M 24 98 A 76 76 0 0 1 176 98"
+        fill="none"
+        class="zx-gauge__track"
+        stroke-width="13"
+        stroke-linecap="round"
+      />
+
+      <!-- 动态渐变进度圆弧 -->
+      <path
+        d="M 24 98 A 76 76 0 0 1 176 98"
+        fill="none"
+        :stroke="`url(#${gradId})`"
+        stroke-width="13"
+        stroke-linecap="round"
+        :stroke-dasharray="ARC_LEN"
+        :stroke-dashoffset="dashOffset"
+        class="zx-gauge__arc"
+      />
+    </svg>
+
+    <div class="zx-gauge__center">
+      <div class="zx-gauge__percent zx-num">{{ data.main }}</div>
+      <div class="zx-gauge__sub zx-num" dir="ltr">{{ data.sub }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.gauge__outer {
-  width: 100%;
-  max-width: 250px;
-}
-
-.gauge__inner {
-  width: 100%;
-  height: 0;
-  padding-bottom: 50%;
-  background: rgb(var(--v-theme-surface));
+.zx-gauge {
   position: relative;
-  border-top-left-radius: 100% 200%;
-  border-top-right-radius: 100% 200%;
-  overflow: hidden;
-}
-
-.gauge__fill {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: inherit;
-  height: 100%;
-  background: rgb(var(--v-theme-primary));
-  transform-origin: center top;
-  transform: rotate(0turn);
-  transition: transform 0.2s ease-out;
-}
-
-.gauge__cover {
-  width: 75%;
-  height: 150%;
-  background: rgb(var(--v-theme-background));
-  position: absolute;
-  top: 25%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-
-  /* Text */
+  width: 100%;
+  max-width: 220px;
+  margin: 0 auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding-bottom: 25%;
-  box-sizing: border-box;
-  font-family: 'Lexend', sans-serif;
-  font-weight: bold;
-  font-size: 32px;
 }
-
-sup {
-  font-size: 16px;
+.zx-gauge__svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.zx-gauge__track {
+  stroke: rgba(212, 165, 49, 0.16);
+}
+.zx-gauge__arc {
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 6px rgba(229, 184, 75, 0.32));
+}
+.zx-gauge__center {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.zx-gauge__percent {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.zx-gauge__sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  opacity: 0.68;
+  white-space: nowrap;
 }
 </style>

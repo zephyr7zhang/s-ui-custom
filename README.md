@@ -1,26 +1,16 @@
-# Zephyr 黑金面板
+# Zephyr 黑金面板 v1.3.10-custom.3
 
-基于 S-UI 1.3.10。前端源码在 `frontend/`，编译好的网页在 `web/html/`。本版包含金色 Zephyr 标志、黑金主题、侧栏、登录页以及已有的设备管理功能。
+该版本基于 S-UI 1.3.10，增加按用户设置的每日流量限额，并完善节点设备超限后的停用与断连。节点按确认的设备计数，只有来源 IP 的连接仍需经过重叠观察。
 
-## 下载到电脑
+[下载 Linux 升级包（amd64 与 arm64）](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.3/s-ui-linux-v1.3.10-custom.3.tar.gz)
 
-[完整源码及编译好的前端](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-source.zip) · [仅编译好的前端](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-frontend.zip) · [SHA-256](https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/SHA256SUMS.txt)
+适用于已经运行 s-ui 的 systemd Linux 服务器。脚本先停止服务并备份旧程序和 SQLite 数据库，用数据库副本执行迁移检查，然后替换程序并恢复原服务运行状态。启动检查失败时尝试回滚。备份目录默认在 `/usr/local/s-ui/backups/`。
 
-Windows PowerShell 在当前目录下载并解压完整项目：
-
-```powershell
-curl.exe -fL "https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-source.zip" -o s-ui-source.zip
-if ($LASTEXITCODE -eq 0) { Expand-Archive -LiteralPath s-ui-source.zip -DestinationPath . }
-```
-
-## Linux 一键安装
-
-在使用 systemd 的 Linux 服务器上以 root 执行，支持 amd64 和 arm64。
+下载包到服务器当前目录后升级：
 
 ```bash
-installer=$(mktemp) && curl -fsSL "https://github.com/zephyr7zhang/s-ui-custom/releases/download/v1.3.10-custom.2/s-ui-install.sh" -o "$installer" && bash "$installer" "v1.3.10-custom.2"
+tar -xzf s-ui-linux-v1.3.10-custom.3.tar.gz && sudo bash s-ui-linux-v1.3.10-custom.3/upgrade.sh
 ```
 
-后续升级改装版也使用相应版本的一键安装命令。包内管理菜单的升级项仍指向上游。
-
-[上游项目](https://github.com/alireza0/s-ui) · [许可证](LICENSE)
+前端源码位于 `frontend/`，程序内嵌的构建结果位于 `web/html/`。
+[许可证](LICENSE)

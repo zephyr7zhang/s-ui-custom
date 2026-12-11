@@ -1,204 +1,357 @@
 /* ==========================================================
- * Zephyr · 黑金财富主题
- * 只负责视觉，不改变任何组件结构 / 功能
+ * Zephyr · 黑曜鎏金 / 暖白香槟 奢华控制台设计系统
+ * 仅负责视觉质感与交互表现，保持全部业务接口兼容
  * ========================================================== */
 
 :root {
-  --zx-gold-1: #fff4c2;
-  --zx-gold-2: #f2c94c;
-  --zx-gold-3: #d4a531;
-  --zx-gold-4: #a8790e;
-  --zx-gold-grad: linear-gradient(135deg, #fff1b8 0%, #f2c94c 30%, #c8961c 62%, #f7d774 100%);
-  --zx-gold-grad-flat: linear-gradient(135deg, #f6d36b 0%, #d9a829 55%, #b8860b 100%);
-  --zx-serif: "Didot", "Bodoni MT", "Playfair Display", Georgia, "Songti SC", "STSong", "SimSun", serif;
+  --zx-sans: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Segoe UI", "Vazirmatn", sans-serif;
+  --zx-brand: "Cinzel", "Didot", "Bodoni MT", "Playfair Display", Georgia, serif;
+  --zx-mono: "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  --zx-gold-1: #fff4c8;
+  --zx-gold-2: #eec252;
+  --zx-gold-3: #c99722;
+  --zx-gold-4: #996c0b;
+  --zx-gold-grad-dark: linear-gradient(135deg, #fff3c4 0%, #f0c451 38%, #c99522 72%, #f8dc88 100%);
+  --zx-gold-grad-light: linear-gradient(135deg, #6b4b06 0%, #a97b14 48%, #775408 100%);
+  --zx-gold-btn: linear-gradient(135deg, #f5cf67 0%, #dca92b 55%, #b88412 100%);
   --zx-radius: 16px;
+  --zx-radius-sm: 11px;
 }
 
-/* ---------- 背景 ---------- */
+/* ---------- 全局应用底纹 ---------- */
+.v-application {
+  font-family: var(--zx-sans) !important;
+}
 .v-application.v-theme--dark {
   background:
-    radial-gradient(1200px 600px at 100% -10%, rgba(226, 184, 76, 0.13), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(61, 220, 151, 0.06), transparent 60%),
-    linear-gradient(180deg, #0d0b08 0%, #080706 100%) fixed !important;
+    radial-gradient(1100px 520px at 88% -8%, rgba(229, 184, 75, 0.11), transparent 62%),
+    radial-gradient(850px 460px at -8% 108%, rgba(52, 211, 153, 0.05), transparent 60%),
+    linear-gradient(180deg, #0b0b0d 0%, #070709 100%) fixed !important;
 }
 .v-application.v-theme--light {
   background:
-    radial-gradient(1100px 560px at 100% -10%, rgba(201, 162, 63, 0.18), transparent 60%),
-    radial-gradient(800px 480px at -10% 110%, rgba(14, 122, 90, 0.07), transparent 60%),
-    linear-gradient(180deg, #fbf8f0 0%, #f4eedf 100%) fixed !important;
+    radial-gradient(1100px 520px at 88% -8%, rgba(196, 146, 34, 0.13), transparent 62%),
+    radial-gradient(850px 460px at -8% 108%, rgba(13, 138, 99, 0.06), transparent 60%),
+    linear-gradient(180deg, #faf8f2 0%, #f2ede0 100%) fixed !important;
 }
 
 ::selection {
-  background: rgba(226, 184, 76, 0.45);
+  background: rgba(229, 184, 75, 0.35);
   color: inherit;
 }
 
-/* ---------- 滚动条 ---------- */
+/* ---------- 细滚动条 ---------- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 165, 49, 0.55) transparent;
+  scrollbar-color: rgba(212, 165, 49, 0.42) transparent;
 }
-*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar { width: 7px; height: 7px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #f2c94c, #a8790e);
-  border-radius: 8px;
+  background: rgba(212, 165, 49, 0.42);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 184, 75, 0.72);
 }
 
-/* ---------- 品牌工具类 ---------- */
+/* ---------- 品牌与数字排版工具类 ---------- */
+.zx-brand-font {
+  font-family: var(--zx-brand) !important;
+}
+.zx-mono,
+.zx-num {
+  font-variant-numeric: tabular-nums;
+}
+.zx-mono {
+  font-family: var(--zx-mono);
+}
+
+/* 自适应深浅主题的鎏金渐变字 */
 .zx-gold-text {
-  background: var(--zx-gold-grad);
+  background: var(--zx-gold-grad-dark);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
 }
-.zx-serif { font-family: var(--zx-serif) !important; }
+.v-theme--light .zx-gold-text {
+  background: var(--zx-gold-grad-light);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+/* 强制深色容器内（如侧边栏、登录页）始终使用亮香槟金 */
+.zx-drawer .zx-gold-text,
+.zx-login .zx-gold-text,
+.v-theme--dark .zx-gold-text {
+  background: var(--zx-gold-grad-dark);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
 
-/* ---------- 顶栏：毛玻璃 + 金线 ---------- */
+/* ---------- 在线呼吸状态灯 ---------- */
+.zx-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.zx-dot--online {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+  animation: zx-pulse-green 2.2s ease-in-out infinite;
+}
+.zx-dot--error {
+  background: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.22);
+}
+.zx-dot--idle {
+  background: rgba(160, 152, 136, 0.45);
+}
+@keyframes zx-pulse-green {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25); }
+  50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.08); }
+}
+
+/* ---------- 顶栏：磨砂玻璃 + 细腻流光金线 ---------- */
 .v-app-bar.v-toolbar {
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
   box-shadow: none !important;
 }
 .v-theme--dark .v-app-bar.v-toolbar,
 .v-app-bar.v-toolbar.v-theme--dark {
-  background: rgba(14, 12, 9, 0.72) !important;
+  background: rgba(12, 12, 14, 0.78) !important;
 }
 .v-theme--light .v-app-bar.v-toolbar,
 .v-app-bar.v-toolbar.v-theme--light {
-  background: rgba(255, 252, 244, 0.75) !important;
+  background: rgba(255, 253, 248, 0.84) !important;
 }
 .v-app-bar.v-toolbar::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(226, 184, 76, 0.85), transparent);
+  background: linear-gradient(90deg, transparent 2%, rgba(229, 184, 75, 0.45) 50%, transparent 98%);
   pointer-events: none;
 }
-.v-app-bar .v-toolbar-title__placeholder {
-  font-family: var(--zx-serif);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+
+/* ---------- Tooltip 高清黑金浮层（避免受 surface-variant 影响） ---------- */
+.v-tooltip > .v-overlay__content {
+  background: rgba(16, 15, 12, 0.94) !important;
+  color: #f5ebd4 !important;
+  border: 1px solid rgba(229, 184, 75, 0.32);
+  border-radius: 9px !important;
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.55) !important;
+  backdrop-filter: blur(8px);
 }
 
-/* ---------- 卡片 ---------- */
+/* ---------- 卡片系统 ---------- */
 .v-main .v-card,
 .v-overlay__content > .v-card {
   border-radius: var(--zx-radius) !important;
 }
 .v-main .v-card.v-card--variant-elevated,
-.v-main .v-card.v-card--variant-outlined,
-.v-main .v-card.v-card--variant-flat {
-  border: 1px solid rgba(212, 165, 49, 0.18);
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
-}
-.v-main .v-card.v-card--variant-outlined { border-color: rgba(212, 165, 49, 0.32) !important; }
-.v-main .v-card.v-card--variant-elevated:hover,
-.v-main .v-card.v-card--variant-outlined:hover {
-  border-color: rgba(226, 184, 76, 0.45);
+.v-main .v-card.v-card--variant-outlined {
+  transition: transform 0.2s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 }
 .v-theme--dark .v-main .v-card.v-card--variant-elevated,
 .v-theme--dark .v-main .v-card.v-card--variant-outlined {
-  background: linear-gradient(160deg, rgba(36, 31, 22, 0.92), rgba(19, 17, 13, 0.92));
-  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 228, 150, 0.06) !important;
+  background: linear-gradient(165deg, rgba(25, 23, 19, 0.95) 0%, rgba(16, 15, 13, 0.96) 100%);
+  border: 1px solid rgba(229, 184, 75, 0.16) !important;
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 236, 179, 0.05) !important;
+}
+.v-theme--dark .v-main .v-card.v-card--variant-elevated:hover,
+.v-theme--dark .v-main .v-card.v-card--variant-outlined:hover {
+  border-color: rgba(229, 184, 75, 0.36) !important;
 }
 .v-theme--light .v-main .v-card.v-card--variant-elevated,
 .v-theme--light .v-main .v-card.v-card--variant-outlined {
-  background: linear-gradient(160deg, #fffdf7, #fdf7e8);
-  box-shadow: 0 10px 28px -16px rgba(120, 86, 10, 0.45) !important;
+  background: linear-gradient(165deg, #ffffff 0%, #fcfaf4 100%);
+  border: 1px solid rgba(154, 110, 15, 0.16) !important;
+  box-shadow: 0 10px 26px -16px rgba(95, 68, 10, 0.22) !important;
 }
-.v-main .v-card .v-card-title {
-  font-family: var(--zx-serif);
-  font-weight: 700;
-}
-.v-card-subtitle {
-  border-bottom-color: rgba(212, 165, 49, 0.35) !important;
+.v-theme--light .v-main .v-card.v-card--variant-elevated:hover,
+.v-theme--light .v-main .v-card.v-card--variant-outlined:hover {
+  border-color: rgba(154, 110, 15, 0.34) !important;
 }
 
-/* 弹窗：顶部一条金边 */
+.v-main .v-card .v-card-title,
+.v-overlay__content > .v-card > .v-card-title {
+  font-family: var(--zx-sans) !important;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.v-card-subtitle {
+  border-bottom-color: rgba(212, 165, 49, 0.2) !important;
+}
+
+/* 弹窗卡片：顶部精致鎏金饰线 */
 .v-overlay__content > .v-card {
-  border: 1px solid rgba(212, 165, 49, 0.28);
+  border: 1px solid rgba(229, 184, 75, 0.25);
   overflow: hidden;
+}
+.v-theme--dark .v-overlay__content > .v-card {
+  background: linear-gradient(170deg, #181612 0%, #100f0c 100%);
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.85) !important;
 }
 .v-overlay__content > .v-card::before {
   content: "";
   position: absolute;
   top: 0; left: 0; right: 0;
-  height: 3px;
-  background: var(--zx-gold-grad);
+  height: 2px;
+  background: linear-gradient(90deg, transparent 5%, #f0c451 50%, transparent 95%);
   z-index: 2;
   pointer-events: none;
 }
-.v-overlay__content > .v-card > .v-card-title {
-  font-family: var(--zx-serif);
-  font-weight: 700;
+
+/* ---------- 统一页面顶部工具栏 (.zx-toolbar) ---------- */
+.zx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--zx-radius);
+}
+.v-theme--dark .zx-toolbar {
+  background: rgba(22, 20, 16, 0.82);
+  border: 1px solid rgba(229, 184, 75, 0.16);
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.7);
+}
+.v-theme--light .zx-toolbar {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(154, 110, 15, 0.15);
+  box-shadow: 0 6px 20px -14px rgba(95, 68, 10, 0.18);
 }
 
 /* ---------- 按钮 ---------- */
-.v-btn { letter-spacing: 0.02em; }
+.v-btn {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.v-btn--icon {
+  border-radius: 50%;
+}
 .v-btn.bg-primary {
-  background: var(--zx-gold-grad-flat) !important;
-  color: #1a1306 !important;
-  box-shadow: 0 6px 18px -6px rgba(212, 165, 49, 0.75) !important;
+  background: var(--zx-gold-btn) !important;
+  color: #181103 !important;
+  box-shadow: 0 6px 18px -6px rgba(220, 169, 43, 0.65) !important;
   font-weight: 700;
 }
 .v-btn.bg-primary:hover {
   filter: brightness(1.06);
 }
-.v-main .v-btn--variant-tonal:not([class*="text-"]) {
-  border: 1px solid rgba(212, 165, 49, 0.35);
-  color: rgb(var(--v-theme-primary));
-}
 
-/* ---------- 输入框 ---------- */
+/* ---------- 表单输入框 ---------- */
 .v-field {
-  border-radius: 12px !important;
+  border-radius: var(--zx-radius-sm) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.v-field--focused .v-field__outline,
-.v-field--focused.v-field--variant-solo-filled {
-  box-shadow: 0 0 0 1px rgba(226, 184, 76, 0.7) inset;
+.v-theme--dark .v-field--variant-solo-filled {
+  background: rgba(34, 30, 23, 0.72) !important;
+  border: 1px solid rgba(229, 184, 75, 0.14);
+}
+.v-theme--light .v-field--variant-solo-filled {
+  background: rgba(244, 239, 228, 0.75) !important;
+  border: 1px solid rgba(154, 110, 15, 0.15);
+}
+.v-field--focused.v-field--variant-solo-filled,
+.v-field--focused .v-field__outline {
+  border-color: rgba(229, 184, 75, 0.65) !important;
+  box-shadow: 0 0 0 2px rgba(229, 184, 75, 0.16);
+}
+.v-field--variant-solo-filled .v-field__overlay {
+  opacity: 0 !important;
 }
 
-/* ---------- 芯片 / 标签页 / 表格 ---------- */
-.v-chip { font-weight: 600; }
+/* ---------- 芯片 / 标签页 / 数据表格 ---------- */
+.v-chip {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.v-tab {
+  font-weight: 600;
+}
 .v-tab--selected {
   color: rgb(var(--v-theme-primary)) !important;
 }
 .v-tabs .v-tab__slider {
-  background: var(--zx-gold-grad) !important;
-  height: 3px !important;
+  background: var(--zx-gold-btn) !important;
+  height: 2.5px !important;
+  border-radius: 2px;
+}
+
+.v-data-table,
+.v-table {
+  background: transparent !important;
+}
+.v-main .v-data-table {
+  border-radius: var(--zx-radius) !important;
+  overflow: hidden;
+}
+.v-theme--dark .v-main > .v-row .v-data-table {
+  background: linear-gradient(165deg, rgba(23, 21, 17, 0.95), rgba(15, 14, 12, 0.96)) !important;
+  border: 1px solid rgba(229, 184, 75, 0.16);
+}
+.v-theme--light .v-main > .v-row .v-data-table {
+  background: #ffffff !important;
+  border: 1px solid rgba(154, 110, 15, 0.15);
 }
 .v-table > .v-table__wrapper > table > thead > tr > th {
-  font-family: var(--zx-serif);
+  font-family: var(--zx-sans) !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
+  letter-spacing: 0.03em;
   color: rgb(var(--v-theme-primary)) !important;
-  border-bottom: 1px solid rgba(212, 165, 49, 0.35) !important;
+  border-bottom: 1px solid rgba(212, 165, 49, 0.24) !important;
+  background: rgba(212, 165, 49, 0.04) !important;
+  white-space: nowrap;
 }
-.v-table { background: transparent !important; }
+.v-table > .v-table__wrapper > table > tbody > tr:hover > td {
+  background: rgba(229, 184, 75, 0.045) !important;
+}
+.v-theme--dark .v-table > .v-table__wrapper > table > tbody > tr:not(:last-child) > td {
+  border-bottom-color: rgba(255, 255, 255, 0.05) !important;
+}
 
-/* ---------- 首页 Logo ---------- */
+/* ---------- 首页品牌徽标 & 全局加载遮罩 ---------- */
 .zx-home-logo {
-  filter: drop-shadow(0 0 28px rgba(242, 201, 76, 0.5));
-  transition: transform 0.8s ease;
+  filter: drop-shadow(0 0 22px rgba(242, 201, 76, 0.38));
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.zx-home-logo:hover { transform: rotateY(360deg); }
+.zx-home-logo:hover {
+  transform: rotateY(360deg) scale(1.04);
+}
 
-/* ---------- 加载遮罩 ---------- */
 .zx-loader {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
+  padding: 24px 32px;
+  border-radius: 20px;
+  background: rgba(16, 14, 11, 0.86);
+  border: 1px solid rgba(229, 184, 75, 0.28);
+  backdrop-filter: blur(12px);
   color: #f2c94c;
-  font-family: var(--zx-serif);
-  letter-spacing: 0.2em;
+  font-family: var(--zx-sans);
+  font-weight: 600;
+  letter-spacing: 0.12em;
 }
 .zx-loader img {
-  width: 76px;
-  height: 76px;
-  animation: zx-coin-spin 1.6s cubic-bezier(.45, .05, .55, .95) infinite;
-  filter: drop-shadow(0 0 18px rgba(242, 201, 76, 0.65));
+  width: 64px;
+  height: 64px;
+  animation: zx-coin-spin 1.8s cubic-bezier(.45, .05, .55, .95) infinite;
+  filter: drop-shadow(0 0 16px rgba(242, 201, 76, 0.55));
 }
 @keyframes zx-coin-spin {
   0% { transform: rotateY(0deg); }

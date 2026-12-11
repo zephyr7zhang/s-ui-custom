@@ -30,6 +30,7 @@ func (c *Core) AddInbound(config []byte) error {
 		return err
 	}
 
+	c.ConnTracker().AllowInbound(inbound_config.Tag)
 	return nil
 }
 

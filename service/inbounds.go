@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -135,9 +136,10 @@ func (s *InboundService) Save(tx *gorm.DB, act string, data json.RawMessage, ini
 			}
 		}
 		var oldTag string
+		reload := true
 		if act == "edit" {
 			var oldInbound model.Inbound
-			err = tx.Model(model.Inbound{}).Select("tag, invalidated, invalidated_at, invalidated_reason").Where("id = ?", inbound.Id).First(&oldInbound).Error
+			err = tx.Preload("Tls").Where("id = ?", inbound.Id).First(&oldInbound).Error
 			if err != nil {
 				return err
 			}
@@ -146,9 +148,18 @@ func (s *InboundService) Save(tx *gorm.DB, act string, data json.RawMessage, ini
 			inbound.Invalidated = oldInbound.Invalidated
 			inbound.InvalidatedAt = oldInbound.InvalidatedAt
 			inbound.InvalidatedReason = oldInbound.InvalidatedReason
+			oldConfig, err := oldInbound.MarshalJSON()
+			if err != nil {
+				return err
+			}
+			newConfig, err := inbound.MarshalJSON()
+			if err != nil {
+				return err
+			}
+			reload = !bytes.Equal(oldConfig, newConfig)
 		}
 
-		if corePtr != nil && corePtr.IsRunning() {
+		if reload && corePtr != nil && corePtr.IsRunning() {
 			if act == "edit" {
 				err = corePtr.RemoveInbound(oldTag)
 				if err != nil && err != os.ErrInvalid {

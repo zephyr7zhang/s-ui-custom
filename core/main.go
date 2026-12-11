@@ -75,6 +75,9 @@ func (c *Core) Start(sbConfig []byte) error {
 		return err
 	}
 
+	for _, inbound := range opt.Inbounds {
+		c.ConnTracker().AllowInbound(inbound.Tag)
+	}
 	err = c.instance.Start()
 	if err != nil {
 		return err

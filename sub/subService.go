@@ -67,9 +67,14 @@ func (s *SubService) prepareClientAndTrack(subId string, meta SubRequestMeta) (*
 			UserAgent: meta.UserAgent,
 			RemoteIP:  meta.RemoteIP,
 		})
-		if trackErr == nil && len(exceedIds) > 0 {
+		if trackErr != nil {
+			return nil, nil, nil, trackErr
+		}
+		if len(exceedIds) > 0 {
 			for _, id := range exceedIds {
-				_ = deviceSvc.EnforceInboundOverLimit(db, id)
+				if err := deviceSvc.EnforceInboundOverLimit(db, id); err != nil {
+					return nil, nil, nil, err
+				}
 			}
 			// Re-fetch remaining non-invalidated inbounds after enforcement
 			activeInbounds = nil

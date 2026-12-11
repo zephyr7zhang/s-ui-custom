@@ -1,6 +1,5 @@
-
 <template>
-  <ClientModal 
+  <ClientModal
     v-model="modal.visible"
     :visible="modal.visible"
     :id="modal.id"
@@ -8,7 +7,7 @@
     :inboundTags="inboundTags"
     @close="closeModal"
   />
-  <ClientBulk 
+  <ClientBulk
     v-model="addBulkModal"
     :visible="addBulkModal"
     :groups="groups"
@@ -36,98 +35,64 @@
     :titleTag="deviceModal.clientName"
     @close="closeDeviceModal"
   />
-  <v-row justify="center" align="center">
-    <v-col cols="auto">
-      <v-btn color="primary" @click="showModal(0)">{{ $t('actions.add') }}</v-btn>
-    </v-col>
-    <v-col cols="auto">
-      <v-menu v-model="actionMenu" :close-on-content-click="false" location="bottom center">
-        <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" hide-details variant="text" icon>
-            <v-icon icon="mdi-tools" color="primary" />
-          </v-btn>
-        </template>
-        <v-list density="compact" nav>
-          <v-list-item link @click="addBulk">
-            <template v-slot:prepend>
-              <v-icon icon="mdi-account-multiple-plus"></v-icon>
-            </template>
-            <v-list-item-title v-text="$t('actions.addbulk')"></v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-    </v-col>
-    <v-col cols="auto">
-      <v-menu v-model="filterMenu" :close-on-content-click="false" location="bottom center">
-        <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" hide-details variant="text" icon>
-            <v-icon :icon="filterSettings.enabled ? 'mdi-filter-check-outline' : 'mdi-filter-menu-outline'" :color="filterSettings.enabled ? 'primary' : ''" />
-          </v-btn>
-        </template>
-        <v-card>
-          <v-container>
-            <v-row>
-              <v-col>
-                <v-select
-                variant="underlined"
-                density="compact"
-                :label="$t('type')"
-                :items="filterItems"
-                v-model="filterSettings.state">
-                </v-select>
-              </v-col>
-            </v-row>
-            <v-row>
-              <v-col>
-                <v-select
-                variant="underlined"
-                density="compact"
-                :label="$t('client.group')"
-                :items="[ {title: $t('all'), value: '-'}, ...groups.map(g => ({ title: g.length>0 ? g : $t('none'), value: g}))]"
-                v-model="filterSettings.group">
-                </v-select>
-              </v-col>
-            </v-row>
-            <v-row>
-              <v-col>
-                <v-text-field
-                variant="underlined"
-                density="compact"
-                :label="$t('client.name')"
-                v-model="filterSettings.text">
-                </v-text-field>
-              </v-col>
-            </v-row>
-          </v-container>
-          <v-card-actions>
-            <v-card-actions>
-              <v-spacer></v-spacer>
-              <v-btn
-                color="blue-darken-1"
-                variant="outlined"
-                @click="clearFilter"
-              >
-                {{ $t('actions.del') }}
-              </v-btn>
-              <v-btn
-                color="blue-darken-1"
-                variant="tonal"
-                @click="doFilter"
-              >
-                {{ $t('actions.update') }}
-              </v-btn>
-            </v-card-actions>
-          </v-card-actions>
-        </v-card>
-      </v-menu>
-    </v-col>
-  </v-row>
+
+  <!-- 直达式用户检索、筛选与操作工具栏 -->
+  <div class="zx-toolbar">
+    <div class="d-flex flex-wrap align-center ga-2 flex-grow-1">
+      <v-text-field
+        v-model="filterSettings.text"
+        density="compact"
+        hide-details
+        clearable
+        prepend-inner-icon="mdi-magnify"
+        :placeholder="`${$t('client.name')} / ${$t('client.desc')}`"
+        style="max-width: 240px; min-width: 180px;"
+      />
+      <v-select
+        v-model="filterSettings.state"
+        density="compact"
+        hide-details
+        :items="filterItems"
+        :label="$t('type')"
+        style="max-width: 150px; min-width: 120px;"
+      />
+      <v-select
+        v-if="groups.length > 0"
+        v-model="filterSettings.group"
+        density="compact"
+        hide-details
+        :label="$t('client.group')"
+        :items="[{ title: $t('all'), value: '-' }, ...groups.map(g => ({ title: g.length > 0 ? g : $t('none'), value: g }))]"
+        style="max-width: 160px; min-width: 125px;"
+      />
+      <v-btn
+        v-if="hasActiveFilter"
+        variant="text"
+        size="small"
+        color="primary"
+        prepend-icon="mdi-filter-off-outline"
+        @click="clearFilter"
+      >
+        {{ $t('reset') }}
+      </v-btn>
+    </div>
+
+    <div class="d-flex flex-wrap align-center ga-2">
+      <v-btn variant="tonal" prepend-icon="mdi-account-multiple-plus-outline" @click="addBulk">
+        {{ $t('actions.addbulk') }}
+      </v-btn>
+      <v-btn color="primary" prepend-icon="mdi-account-plus-outline" @click="showModal(0)">
+        {{ $t('actions.add') }}
+      </v-btn>
+    </div>
+  </div>
+
   <v-row>
     <v-col cols="12">
       <v-data-table
         :headers="headers"
-        :items="filterSettings.enabled ? filterSettings.filteredClients : clients"
-        :hide-default-footer="filterSettings.enabled ? filterSettings.filteredClients.length<=10 : clients.length<=10"
+        :items="displayedClients"
+        :hide-default-footer="displayedClients.length <= 10"
         :items-per-page="itemPerPage"
         @update:items-per-page="setItemPerPage($event)"
         hide-no-data
@@ -136,114 +101,154 @@
         :mobile="smAndDown"
         mobile-breakpoint="sm"
         width="100%"
-        class="elevation-3 rounded"
-        >
+        class="elevation-3"
+      >
+        <template v-slot:item.name="{ item }">
+          <div class="d-flex align-center ga-2 py-1">
+            <span class="zx-dot" :class="isOnline(item.name).value ? 'zx-dot--online' : 'zx-dot--idle'"></span>
+            <span class="font-weight-bold" :class="{ 'opacity-50 text-decoration-line-through': item.enable === false }">
+              {{ item.name }}
+            </span>
+          </div>
+        </template>
+
+        <template v-slot:item.group="{ item }">
+          <v-chip v-if="item.group" size="x-small" variant="tonal" color="primary">{{ item.group }}</v-chip>
+          <span v-else class="opacity-40">-</span>
+        </template>
+
         <template v-slot:item.inbounds="{ item }">
-          <span>
-          <v-tooltip activator="parent" dir="ltr" location="start" v-if="item.inbounds != ''">
-            <span v-for="i in item.inbounds">{{ inbounds.find(inb => inb.id == i)?.tag }}<br /></span>
-          </v-tooltip>
-          {{ item.inbounds?.length }}
-          </span>
+          <v-chip size="x-small" variant="tonal" class="zx-num">
+            <v-tooltip activator="parent" dir="ltr" location="top" v-if="item.inbounds && item.inbounds.length > 0">
+              <span v-for="i in item.inbounds" :key="i">{{ inbounds.find(inb => inb.id == i)?.tag }}<br /></span>
+            </v-tooltip>
+            {{ item.inbounds?.length ?? 0 }}
+          </v-chip>
         </template>
+
         <template v-slot:item.volume="{ item }">
-          <div class="text-start" v-tooltip:top="'↓' + HumanReadable.sizeFormat(item.down) + ' - ' + HumanReadable.sizeFormat(item.up) + '↑'">
-            <v-chip
-              size="small"
-              :color="item.volume==0 ? 'success' : item.volume<=(item.up + item.down)? 'error': ''"
-              label
-            >{{ HumanReadable.sizeFormat(item.up + item.down) + ' / ' + (item.volume == 0 ? $t('unlimited') : HumanReadable.sizeFormat(item.volume)) }}</v-chip>
-          </div>
-          <v-progress-linear
-            :model-value="percent(item)"
-            :color="percentColor(item)"
-            v-if="item.volume>0"
-            bottom
+          <div
+            class="py-1"
+            style="min-width: 155px; max-width: 210px;"
+            v-tooltip:top="'↓ ' + HumanReadable.sizeFormat(item.down) + '  |  ↑ ' + HumanReadable.sizeFormat(item.up)"
           >
-          </v-progress-linear>
-        </template>
-        <template v-slot:item.expiry="{ item }">
-          <div class="text-start">
-            <v-tooltip v-if="item.expiry>0" activator="parent" location="top" :text="new Date(item.expiry * 1000).toLocaleString(locale)" />
-            <v-chip
-              size="small"
-              :color="item.expiry==0 ? 'success' : item.expiry<=Date.now()/1000? 'error': ''"
-              label
-            >{{ HumanReadable.remainedDays(item.expiry) }}</v-chip>
+            <div class="d-flex align-center justify-space-between text-caption zx-num">
+              <span class="font-weight-bold">{{ (item.up + item.down) > 0 ? HumanReadable.sizeFormat(item.up + item.down) : '0 B' }}</span>
+              <span class="opacity-70">/ {{ item.volume == 0 ? $t('unlimited') : HumanReadable.sizeFormat(item.volume) }}</span>
+            </div>
+            <v-progress-linear
+              :model-value="item.volume > 0 ? percent(item) : 100"
+              :color="item.volume == 0 ? 'success' : percentColor(item)"
+              height="5"
+              rounded
+              class="mt-1"
+            />
           </div>
         </template>
+
         <template v-slot:item.device_count="{ item }">
           <v-chip
             size="small"
             :color="(item.online_device_count ?? 0) > 0 ? 'success' : (item.device_count ?? 0) > 0 ? 'primary' : 'default'"
             variant="tonal"
+            prepend-icon="mdi-devices"
+            class="zx-num"
             style="cursor: pointer;"
             @click="showClientDevices(item.name)"
           >
             {{ item.device_count ?? 0 }} {{ $t('device.unit') }}
           </v-chip>
         </template>
-        <template v-slot:item.online="{ item }">
+
+        <template v-slot:item.expiry="{ item }">
           <div class="text-start">
-            <template v-if="isOnline(item.name).value">
-              <v-chip density="comfortable" size="small" color="success" variant="flat">{{ $t('online') }}</v-chip>
-            </template>
-            <template v-else>-</template>
+            <v-tooltip v-if="item.expiry > 0" activator="parent" location="top" :text="new Date(item.expiry * 1000).toLocaleString(locale)" />
+            <v-chip
+              size="small"
+              :color="item.expiry == 0 ? 'success' : item.expiry <= Date.now() / 1000 ? 'error' : 'primary'"
+              variant="tonal"
+              class="zx-num"
+            >
+              {{ HumanReadable.remainedDays(item.expiry) }}
+            </v-chip>
           </div>
         </template>
+
+        <template v-slot:item.online="{ item }">
+          <div class="text-start">
+            <v-chip v-if="isOnline(item.name).value" density="comfortable" size="small" color="success" variant="flat">
+              {{ $t('online') }}
+            </v-chip>
+            <span v-else class="opacity-40">-</span>
+          </div>
+        </template>
+
         <template v-slot:item.actions="{ item }">
-        <v-icon
-          class="me-2"
-          @click="showModal(item.id)"
-        >
-          mdi-pencil
-        </v-icon>
-        <v-menu
-          v-model="delOverlay[clients.findIndex(c => c.id == item.id)]"
-          :close-on-content-click="false"
-          location="top center"
-        >
-          <template v-slot:activator="{ props }">
-            <v-icon
-              class="me-2"
-              color="error"
-              v-bind="props"
+          <div class="d-flex align-center ga-1">
+            <v-btn
+              icon="mdi-pencil-outline"
+              size="x-small"
+              variant="text"
+              @click="showModal(item.id)"
+              v-tooltip:top="$t('actions.edit')"
+            />
+            <v-btn
+              icon="mdi-qrcode"
+              size="x-small"
+              variant="text"
+              color="primary"
+              @click="showQrCode(item.id)"
+              v-tooltip:top="'QR / ' + $t('setting.sub')"
+            />
+            <v-btn
+              v-if="Data().enableTraffic"
+              icon="mdi-chart-line"
+              size="x-small"
+              variant="text"
+              @click="showStats(item.name)"
+              v-tooltip:top="$t('stats.graphTitle')"
+            />
+            <v-menu
+              v-model="delOverlay[item.id]"
+              :close-on-content-click="false"
+              location="top center"
             >
-              mdi-delete
-            </v-icon>
-          </template>
-          <v-card :title="$t('actions.del')" rounded="lg">
-            <v-divider></v-divider>
-            <v-card-text>{{ $t('confirm') }}</v-card-text>
-            <v-card-actions>
-              <v-btn color="error" variant="outlined" @click="delClient(item.id)">{{ $t('yes') }}</v-btn>
-              <v-btn color="success" variant="outlined" @click="delOverlay[clients.findIndex(c => c.id == item.id)] = false">{{ $t('no') }}</v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-menu>
-        <v-icon
-          class="me-2"
-          @click="showQrCode(item.id)"
-        >
-          mdi-qrcode
-        </v-icon>
-        <v-icon icon="mdi-chart-line" @click="showStats(item.name)" v-if="Data().enableTraffic">
-          <v-tooltip activator="parent" location="top" :text="$t('stats.graphTitle')"></v-tooltip>
-        </v-icon>
-      </template>
+              <template v-slot:activator="{ props }">
+                <v-btn
+                  icon="mdi-trash-can-outline"
+                  size="x-small"
+                  variant="text"
+                  color="error"
+                  v-bind="props"
+                />
+              </template>
+              <v-card :title="$t('actions.del')" rounded="lg" min-width="210">
+                <v-divider></v-divider>
+                <v-card-text>{{ $t('confirm') }}</v-card-text>
+                <v-card-actions>
+                  <v-spacer />
+                  <v-btn size="small" variant="outlined" @click="delOverlay[item.id] = false">{{ $t('no') }}</v-btn>
+                  <v-btn size="small" color="error" variant="flat" @click="delClient(item.id)">{{ $t('yes') }}</v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-menu>
+          </div>
+        </template>
       </v-data-table>
     </v-col>
   </v-row>
 </template>
+
 <style>
 .v-data-table__tr--mobile td {
   height: fit-content;
-  min-height: 36px !important;
+  min-height: 38px !important;
 }
 .v-data-table__tr--mobile td div {
-  width:max-content;
+  width: max-content;
 }
 </style>
+
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
 import ClientModal from '@/layouts/modals/Client.vue'
@@ -260,57 +265,91 @@ import { useDisplay } from 'vuetify'
 const { smAndDown } = useDisplay()
 
 const clients = computed((): any[] => {
-  return Data().clients
+  return Data().clients ?? []
 })
 
-const isOnline = (cname: string) => computed(() => {
-  return Data().onlines?.user ? Data().onlines.user.includes(cname) : false
-})
+const isOnline = (cname: string) =>
+  computed(() => {
+    return Data().onlines?.user ? Data().onlines.user.includes(cname) : false
+  })
 
 const inbounds = computed((): any[] => {
-  return Data().inbounds?? []
+  return Data().inbounds ?? []
 })
 
 const inboundTags = computed((): any[] => {
   if (!inbounds.value) return []
-  return inbounds.value?.filter(i => i.tag != "" && i.users).map(i => { return { title: i.tag, value: i.id } })
+  return inbounds.value
+    ?.filter(i => i.tag != '' && i.users)
+    .map(i => {
+      return { title: i.tag, value: i.id }
+    })
+})
+
+const filterSettings = ref({
+  state: '',
+  group: '-',
+  text: '',
+})
+
+const hasActiveFilter = computed(() => {
+  return (
+    filterSettings.value.state !== '' ||
+    filterSettings.value.group !== '-' ||
+    Boolean(filterSettings.value.text && filterSettings.value.text.trim().length > 0)
+  )
+})
+
+const displayedClients = computed(() => {
+  let list = clients.value.slice()
+  if (filterSettings.value.group !== '-') {
+    list = list.filter(c => c.group == filterSettings.value.group)
+  }
+  const txt = (filterSettings.value.text || '').trim().toLowerCase()
+  if (txt.length > 0) {
+    list = list.filter(
+      c =>
+        String(c.name || '').toLowerCase().includes(txt) ||
+        String(c.desc || '').toLowerCase().includes(txt)
+    )
+  }
+  switch (filterSettings.value.state) {
+    case 'disable':
+      list = list.filter(c => c.enable == false)
+      break
+    case 'expired':
+      list = list.filter(c => c.expiry > 0 && c.expiry < Date.now() / 1000)
+      break
+    case 'online':
+      list = list.filter(c => Data().onlines?.user?.includes(c.name))
+      break
+  }
+  return list
 })
 
 const groups = computed((): string[] => {
   if (!clients.value) return []
-  if (filterSettings?.value.enabled) return Array.from(new Set(filterSettings.value.filteredClients?.map(c => c.group)))
-  return Array.from(new Set(clients.value?.map(c => c.group)))
+  return Array.from(new Set(clients.value?.map(c => c.group).filter((g: any) => g !== undefined)))
 })
 
-const actionMenu = ref(false)
-const filterMenu = ref(false)
-const filterSettings = ref({
-  enabled: false,
-  state: '',
-  group: '-',
-  text: '',
-  filteredClients: <any[]>[]
-})
-
-const filterItems = [
-  { title: i18n.global.t('none'), value: '' },
+const filterItems = computed(() => [
+  { title: i18n.global.t('all'), value: '' },
+  { title: i18n.global.t('online'), value: 'online' },
   { title: i18n.global.t('disable'), value: 'disable' },
   { title: i18n.global.t('date.expired'), value: 'expired' },
-  { title: i18n.global.t('online'), value: 'online' },
-]
+])
 
-const headers = [
+const headers = computed(() => [
   { title: i18n.global.t('client.name'), key: 'name' },
   { title: i18n.global.t('client.desc'), key: 'desc' },
   { title: i18n.global.t('client.group'), key: 'group' },
-  { title: i18n.global.t('pages.inbounds'), key: 'inbounds', width: 10 },
-  { title: i18n.global.t('actions.action'), key: 'actions', sortable: false },
+  { title: i18n.global.t('pages.inbounds'), key: 'inbounds', width: 90 },
   { title: i18n.global.t('stats.volume'), key: 'volume' },
-  { title: i18n.global.t('device.count'), key: 'device_count', width: 110 },
+  { title: i18n.global.t('device.count'), key: 'device_count', width: 120 },
   { title: i18n.global.t('date.expiry'), key: 'expiry' },
   { title: i18n.global.t('online'), key: 'online' },
-  { key: 'data-table-group', width: 0 },
-]
+  { title: i18n.global.t('actions.action'), key: 'actions', sortable: false },
+])
 
 const itemPerPage = ref(localStorage.getItem('items-per-page') || '10')
 
@@ -324,7 +363,7 @@ const modal = ref({
   id: 0,
 })
 
-const delOverlay = ref(new Array<boolean>(clients.value.length).fill(false))
+const delOverlay = ref<Record<number, boolean>>({})
 
 const showModal = async (id: number) => {
   modal.value.id = id
@@ -335,9 +374,8 @@ const closeModal = () => {
 }
 
 const delClient = async (id: number) => {
-  const index = clients.value.findIndex(c => c.id === id)
-  const success = await Data().save("clients", "del", id)
-  if (success) delOverlay.value[index] = false
+  const success = await Data().save('clients', 'del', id)
+  if (success) delOverlay.value[id] = false
 }
 
 const qrcode = ref({
@@ -355,8 +393,8 @@ const closeQrCode = () => {
 
 const stats = ref({
   visible: false,
-  resource: "user",
-  tag: "",
+  resource: 'user',
+  tag: '',
 })
 
 const showStats = (tag: string) => {
@@ -379,54 +417,28 @@ const closeDeviceModal = () => {
   deviceModal.value.visible = false
 }
 
-const doFilter = () => {
-  let filteredClients = clients.value.slice()
-  if (filterSettings.value.group != '-') {
-    filteredClients = filteredClients.filter(c => c.group == filterSettings.value.group)
-  }
-  if (filterSettings.value.text.length>0) {
-    const txt = filterSettings.value.text
-    filteredClients = filteredClients.filter(c => c.name.search(txt) != -1 || c.desc.search(txt) != -1)
-  }
-  switch (filterSettings.value.state) {
-    case "disable":
-      filteredClients = filteredClients.filter(c => c.enable == false)
-      break
-    case "expired":
-      filteredClients = filteredClients.filter(c => c.expiry > 0 && c.expiry < (Date.now()/1000) )
-      break
-    case "online":
-      filteredClients = filteredClients.filter(c => Data().onlines?.user?.includes(c.name))
-      break
-  }
-  filterSettings.value.filteredClients = filteredClients
-  filterSettings.value.enabled = true
-  filterMenu.value = false
-}
-
 const clearFilter = () => {
   filterSettings.value = {
-    enabled: false,
     state: '',
     group: '-',
     text: '',
-    filteredClients: <any[]>[]
   }
-  filterMenu.value = false
 }
 
 const addBulkModal = ref(false)
 
 const addBulk = () => {
   addBulkModal.value = true
-  actionMenu.value = false
 }
 
 const closeBulk = () => {
   addBulkModal.value = false
 }
 
-const percent = (c: Client) => { return c.volume>0 ? Math.round((c.up+c.down) *100 / c.volume) : 0 }
-const percentColor = (c: Client) => { return (c.up+c.down) >= c.volume ? 'error' : percent(c)>90 ? 'warning' : 'success' }
-
+const percent = (c: Client) => {
+  return c.volume > 0 ? Math.min(100, Math.round(((c.up + c.down) * 100) / c.volume)) : 0
+}
+const percentColor = (c: Client) => {
+  return c.up + c.down >= c.volume ? 'error' : percent(c) > 90 ? 'warning' : 'primary'
+}
 </script>

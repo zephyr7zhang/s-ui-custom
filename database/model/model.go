@@ -23,14 +23,17 @@ type User struct {
 }
 
 type Client struct {
-	Id       uint            `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
-	Enable   bool            `json:"enable" form:"enable"`
-	Name     string          `json:"name" form:"name"`
-	Config   json.RawMessage `json:"config,omitempty" form:"config"`
-	Inbounds json.RawMessage `json:"inbounds" form:"inbounds"`
-	Links    json.RawMessage `json:"links,omitempty" form:"links"`
-	Volume   int64           `json:"volume" form:"volume"`
-	Expiry   int64           `json:"expiry" form:"expiry"`
+	Id                uint            `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
+	Enable            bool            `json:"enable" form:"enable"`
+	Name              string          `json:"name" form:"name"`
+	Config            json.RawMessage `json:"config,omitempty" form:"config"`
+	Inbounds          json.RawMessage `json:"inbounds" form:"inbounds"`
+	Links             json.RawMessage `json:"links,omitempty" form:"links"`
+	Volume            int64           `json:"volume" form:"volume"`
+	DailyLimit        int64           `json:"daily_limit" form:"daily_limit" gorm:"not null;default:0"`
+	DailyDay          int             `json:"-" gorm:"not null;default:0"`
+	DailyUsed         int64           `json:"daily_used" gorm:"not null;default:0"`
+	Expiry            int64           `json:"expiry" form:"expiry"`
 	Down              int64           `json:"down" form:"down"`
 	Up                int64           `json:"up" form:"up"`
 	Desc              string          `json:"desc" form:"desc"`

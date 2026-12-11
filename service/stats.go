@@ -21,6 +21,14 @@ type StatsService struct {
 }
 
 func (s *StatsService) SaveStats(enableTraffic bool) error {
+	if corePtr == nil {
+		return nil
+	}
+	if tracker := corePtr.ConnTracker(); tracker != nil {
+		if err := tracker.SaveDailyUsage(); err != nil {
+			return err
+		}
+	}
 	if !corePtr.IsRunning() {
 		return nil
 	}
